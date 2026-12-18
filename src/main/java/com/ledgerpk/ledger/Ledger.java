@@ -1,0 +1,92 @@
+package com.ledgerpk.ledger;
+
+import com.ledgerpk.ledger.internal.Account;
+import com.ledgerpk.ledger.internal.AccountRepository;
+import com.ledgerpk.ledger.internal.LedgerEntry;
+import com.ledgerpk.ledger.internal.LedgerTransaction;
+import jakarta.persistence.EntityManager;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
+import java.util.UUID;
+
+/**
+ * The only way money changes in LedgerPK.
+ * Every posting is balanced, written once, never changed, and applied all-or-nothing.
+ */
+@Service
+public class Ledger {
+
+    private final AccountRepository accounts;
+    private final EntityManager entityManager;
+
+    public Ledger(AccountRepository accounts, EntityManager entityManager) {
+        this.accounts = accounts;
+        this.entityManager = entityManager;
+    }
+
+    /** Creates an empty wallet for a user and returns its account id. */
+    @Transactional
+    public UUID openUserWallet(UUID userId) {
+        Account wallet = Account.newUserWallet(userId);
+        entityManager.persist(wallet);
+        return wallet.getId();
+    }
+
+    /** The current balance of an account, in paisa. */
+    @Transactional(readOnly = true)
+    public long balanceOf(UUID accountId) {
+        return accounts.findById(accountId)
+                .map(Account::balance)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
+    }
+
+    @Transactional
+    public PostingResult post(Posting posting) {
+        // 1. Lock every account in the same order (sorted by id), so two postings never deadlock.
+        Map<UUID, Account> locked = new HashMap<>();
+        for (UUID id : new TreeSet<>(posting.lines().stream().map(Posting.Line::accountId).toList())) {
+            Optional<Account> account = accounts.findByIdForUpdate(id);
+            if (account.isEmpty()) {
+                return new PostingResult.Rejected(PostingResult.Reason.ACCOUNT_NOT_FOUND);
+            }
+            locked.put(id, account.get());
+        }
+
+        // 2. Business checks. Nothing has been written yet, so a rejection changes nothing.
+        for (Account account : locked.values()) {
+            if (account.isFrozen()) {
+                return new PostingResult.Rejected(PostingResult.Reason.ACCOUNT_FROZEN);
+            }
+            long debits = sum(posting, account.getId(), Direction.DEBIT);
+            long credits = sum(posting, account.getId(), Direction.CREDIT);
+            if (!account.canApply(debits, credits)) {
+                return new PostingResult.Rejected(PostingResult.Reason.INSUFFICIENT_FUNDS);
+            }
+        }
+
+        // 3. Write the transaction, its entries, and the new account counters.
+        LedgerTransaction transaction = new LedgerTransaction(UUID.randomUUID(), posting.description());
+        entityManager.persist(transaction);
+        entityManager.flush();   // the transaction row must exist before its entries point to it
+        for (Posting.Line line : posting.lines()) {
+            entityManager.persist(new LedgerEntry(transaction.getId(), line.accountId(), line.direction(), line.amount()));
+            locked.get(line.accountId()).apply(line.direction(), line.amount());
+        }
+        return new PostingResult.Posted(transaction.getId());
+    }
+
+    private static long sum(Posting posting, UUID accountId, Direction direction) {
+        long total = 0;
+        for (Posting.Line line : posting.lines()) {
+            if (line.accountId().equals(accountId) && line.direction() == direction) {
+                total = Math.addExact(total, line.amount());
+            }
+        }
+        return total;
+    }
+}
