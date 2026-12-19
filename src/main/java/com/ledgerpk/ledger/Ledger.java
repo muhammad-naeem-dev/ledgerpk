@@ -45,6 +45,15 @@ public class Ledger {
                 .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
     }
 
+
+    /** The wallet account id of a user. */
+    @Transactional(readOnly = true)
+    public UUID walletOf(UUID userId) {
+        return accounts.findWalletOf(userId)
+                .map(Account::getId)
+                .orElseThrow(() -> new IllegalArgumentException("No wallet for user: " + userId));
+    }
+
     @Transactional
     public PostingResult post(Posting posting) {
         // 1. Lock every account in the same order (sorted by id), so two postings never deadlock.

@@ -15,4 +15,11 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id = :id")
     Optional<Account> findByIdForUpdate(@Param("id") UUID id);
+
+    Optional<Account> findByUserIdAndKind(UUID userId, AccountKind kind);
+
+    /** A user's wallet. The V2 migration makes sure there is at most one. */
+    default Optional<Account> findWalletOf(UUID userId) {
+        return findByUserIdAndKind(userId, AccountKind.USER_WALLET);
+    }
 }

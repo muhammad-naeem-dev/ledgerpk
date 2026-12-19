@@ -49,6 +49,11 @@ public class User {
         return phone;
     }
 
+
+    public String getFullName() {
+        return fullName;
+    }
+
     public String getPasswordHash() {
         return passwordHash;
     }

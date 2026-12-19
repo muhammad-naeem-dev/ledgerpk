@@ -1,10 +1,11 @@
 package com.ledgerpk.user;
 
 import com.ledgerpk.ledger.Ledger;
+import com.ledgerpk.security.AccessToken;
+import com.ledgerpk.security.TokenService;
 import com.ledgerpk.user.internal.User;
 import com.ledgerpk.user.internal.UserRepository;
 import jakarta.persistence.EntityManager;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,12 +18,18 @@ public class UserService {
     private final UserRepository users;
     private final EntityManager entityManager;
     private final Ledger ledger;
-    private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    private final PasswordEncoder passwordEncoder;
+    private final TokenService tokens;
+    private final String dummyHash;
 
-    public UserService(UserRepository users, EntityManager entityManager, Ledger ledger) {
+    public UserService(UserRepository users, EntityManager entityManager, Ledger ledger,
+                       PasswordEncoder passwordEncoder, TokenService tokens) {
         this.users = users;
         this.entityManager = entityManager;
         this.ledger = ledger;
+        this.passwordEncoder = passwordEncoder;
+        this.tokens = tokens;
+        this.dummyHash = passwordEncoder.encode("not-a-real-password");
     }
 
     /** Creates the user and an empty wallet in one transaction: both exist, or neither does. */
@@ -35,5 +42,26 @@ public class UserService {
         entityManager.persist(user);
         UUID walletId = ledger.openUserWallet(user.getId());
         return new SignupResponse(user.getId(), walletId);
+    }
+
+    @Transactional(readOnly = true)
+    public LoginResponse login(LoginRequest request) {
+        User user = users.findByPhone(request.phone()).orElse(null);
+        // Check a hash even when the phone is unknown, so the response time does not reveal which phones exist.
+        String hash = (user != null) ? user.getPasswordHash() : dummyHash;
+        boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
+        if (user == null || !passwordMatches) {
+            throw new InvalidCredentialsException();
+        }
+        AccessToken token = tokens.issue(user.getId(), user.getRole().name());
+        return new LoginResponse(token.value(), "Bearer", token.expiresInSeconds());
+    }
+
+    @Transactional(readOnly = true)
+    public MeResponse profile(UUID userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("User not found: " + userId));
+        UUID walletId = ledger.walletOf(userId);
+        return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), walletId, ledger.balanceOf(walletId));
     }
 }
