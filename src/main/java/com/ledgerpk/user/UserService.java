@@ -64,4 +64,12 @@ public class UserService {
         UUID walletId = ledger.walletOf(userId);
         return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), walletId, ledger.balanceOf(walletId));
     }
+
+    /** The id of the user with this phone number. */
+    @Transactional(readOnly = true)
+    public UUID idOfPhone(String phone) {
+        return users.findByPhone(phone)
+                .map(User::getId)
+                .orElseThrow(UserNotFoundException::new);
+    }
 }
