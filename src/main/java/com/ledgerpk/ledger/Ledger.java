@@ -45,7 +45,6 @@ public class Ledger {
                 .orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
     }
 
-
     /** The wallet account id of a user. */
     @Transactional(readOnly = true)
     public UUID walletOf(UUID userId) {
@@ -59,10 +58,13 @@ public class Ledger {
         // 1. Lock every account in the same order (sorted by id), so two postings never deadlock.
         Map<UUID, Account> locked = new HashMap<>();
         for (UUID id : new TreeSet<>(posting.lines().stream().map(Posting.Line::accountId).toList())) {
-            Optional<Account> account = accounts.findByIdForUpdate(id);
+            Optional<Account> account = accounts.findByIdForUpdate(id);   // waits while another posting holds the lock
             if (account.isEmpty()) {
                 return new PostingResult.Rejected(PostingResult.Reason.ACCOUNT_NOT_FOUND);
             }
+            // If this transaction loaded the account earlier (e.g. walletOf), JPA hands back that old copy
+            // and ignores the fresh row. Now that we hold the lock, read the latest committed numbers.
+            entityManager.refresh(account.get());
             locked.put(id, account.get());
         }
 
