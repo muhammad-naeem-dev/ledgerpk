@@ -1,12 +1,10 @@
 package com.ledgerpk.transfer;
 
+import com.ledgerpk.TestApi;
+import com.ledgerpk.user.internal.FakeSmsGateway;
 import com.ledgerpk.TestcontainersConfiguration;
 import com.ledgerpk.admin.TopUpRequest;
 import com.ledgerpk.admin.TopUpResponse;
-import com.ledgerpk.user.LoginRequest;
-import com.ledgerpk.user.LoginResponse;
-import com.ledgerpk.user.SignupRequest;
-import com.ledgerpk.user.SignupResponse;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -46,6 +44,9 @@ class KafkaExternalizationTest {
 
     @Autowired
     ConsumerFactory<?, ?> consumerFactory;
+
+    @Autowired
+    FakeSmsGateway sms;
 
     RestClient http;
 
@@ -90,10 +91,7 @@ class KafkaExternalizationTest {
     /** Signs up a new user and returns their phone number. */
     private String newUser(String fullName) {
         String phone = randomPhone();
-        http.post().uri("/api/v1/auth/signup")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new SignupRequest(phone, fullName, PASSWORD))
-                .retrieve().body(SignupResponse.class);
+        TestApi.signUp(http, sms, phone, fullName, PASSWORD);
         return phone;
     }
 
@@ -105,10 +103,7 @@ class KafkaExternalizationTest {
     }
 
     private String login(String phone) {
-        return http.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new LoginRequest(phone, PASSWORD))
-                .retrieve().body(LoginResponse.class).accessToken();
+        return TestApi.login(http, sms, phone, PASSWORD);
     }
 
     private void topUp(String adminToken, String phone, long amount) {

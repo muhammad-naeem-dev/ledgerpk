@@ -1,13 +1,11 @@
 package com.ledgerpk.admin;
 
+import com.ledgerpk.TestApi;
+import com.ledgerpk.user.internal.FakeSmsGateway;
 import com.ledgerpk.TestcontainersConfiguration;
 import com.ledgerpk.transfer.TransferRequest;
 import com.ledgerpk.transfer.TransferResponse;
-import com.ledgerpk.user.LoginRequest;
-import com.ledgerpk.user.LoginResponse;
 import com.ledgerpk.user.MeResponse;
-import com.ledgerpk.user.SignupRequest;
-import com.ledgerpk.user.SignupResponse;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +35,9 @@ class WalletFreezeTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    FakeSmsGateway sms;
 
     RestClient http;
 
@@ -97,10 +98,7 @@ class WalletFreezeTest {
     /** Signs up a new user and returns their phone number. */
     private String newUser() {
         String phone = randomPhone();
-        http.post().uri("/api/v1/auth/signup")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new SignupRequest(phone, "Test User", PASSWORD))
-                .retrieve().body(SignupResponse.class);
+        TestApi.signUp(http, sms, phone, "Test User", PASSWORD);
         return phone;
     }
 
@@ -112,10 +110,7 @@ class WalletFreezeTest {
     }
 
     private String login(String phone) {
-        return http.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new LoginRequest(phone, PASSWORD))
-                .retrieve().body(LoginResponse.class).accessToken();
+        return TestApi.login(http, sms, phone, PASSWORD);
     }
 
     private TopUpResponse topUp(String adminToken, String phone, long amount) {

@@ -1,5 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router'
+import { SecurityPage } from '../features/account/SecurityPage'
 import { AdminPage } from '../features/admin/AdminPage'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RequireAuth } from '../features/auth/RequireAuth'
 import { SignupPage } from '../features/auth/SignupPage'
@@ -11,6 +13,7 @@ import { AppLayout } from '../shared/AppLayout'
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignupPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
   {
     element: <RequireAuth />,
     children: [
@@ -20,6 +23,7 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'send', element: <SendMoneyPage /> },
           { path: 'passbook', element: <PassbookPage /> },
+          { path: 'security', element: <SecurityPage /> },
           { path: 'admin', element: <AdminPage /> },
         ],
       },

@@ -16,6 +16,7 @@ public class RateLimits {
     private final RateLimiter loginFailures = new RateLimiter(5, Duration.ofMinutes(15));
     private final RateLimiter transfers = new RateLimiter(30, Duration.ofMinutes(1));
     private final RateLimiter recipientLookups = new RateLimiter(30, Duration.ofMinutes(1));
+    private final RateLimiter codeSends = new RateLimiter(5, Duration.ofHours(1));
 
     /** After 5 wrong passwords for a phone, every login for it waits until the 15-minute window ends. */
     public void checkLoginAllowed(String phone) {
@@ -43,9 +44,17 @@ public class RateLimits {
         check(recipientLookups, userId.toString());
     }
 
+    /** At most 5 SMS codes an hour per phone, so nobody can flood a number with messages or keep guessing codes. */
+    public void checkCodeSend(String phone) {
+        if (!codeSends.tryAcquire(phone)) {
+            throw new TooManyRequestsException("OTP_LIMIT",
+                    "Too many codes were sent to this number. Try again later.", codeSends.secondsUntilReset(phone));
+        }
+    }
+
     @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.MINUTES)
     public void forgetOldWindows() {
-        List.of(loginFailures, transfers, recipientLookups).forEach(RateLimiter::removeExpired);
+        List.of(loginFailures, transfers, recipientLookups, codeSends).forEach(RateLimiter::removeExpired);
     }
 
     private static void check(RateLimiter limiter, String key) {

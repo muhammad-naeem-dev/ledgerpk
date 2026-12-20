@@ -1,27 +1,38 @@
 package com.ledgerpk.user;
 
+import com.ledgerpk.TestApi;
 import com.ledgerpk.TestcontainersConfiguration;
+import com.ledgerpk.user.internal.FakeSmsGateway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
-import java.util.concurrent.ThreadLocalRandom;
-
+import static com.ledgerpk.TestApi.assertProblem;
+import static com.ledgerpk.TestApi.post;
+import static com.ledgerpk.TestApi.randomPhone;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Real HTTP calls against the running app, the same way a frontend would call it. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
 class AuthFlowTest {
 
+    static final String PASSWORD = "secret-password";
+
     @Value("${local.server.port}")
     int port;
+
+    @Autowired
+    FakeSmsGateway sms;
+
+    @Autowired
+    JdbcClient jdbc;
 
     RestClient http;
 
@@ -31,33 +42,50 @@ class AuthFlowTest {
     }
 
     @Test
-    void signupThenLoginThenReadOwnProfile() {
+    void signupCreatesUserWithEmptyWalletAndHashedPassword() {
         String phone = randomPhone();
-        SignupResponse signup = post("/api/v1/auth/signup", new SignupRequest(phone, "Sara Ahmed", "secret-password"), SignupResponse.class);
-        LoginResponse login = post("/api/v1/auth/login", new LoginRequest(phone, "secret-password"), LoginResponse.class);
+        String token = TestApi.signUp(http, sms, phone, "Sara Ahmed", PASSWORD);
 
-        MeResponse me = http.get().uri("/api/v1/me")
-                .header("Authorization", "Bearer " + login.accessToken())
-                .retrieve().body(MeResponse.class);
-
-        assertThat(me.userId()).isEqualTo(signup.userId());
-        assertThat(me.walletId()).isEqualTo(signup.walletId());
+        MeResponse me = me(token);
+        assertThat(me.phone()).isEqualTo(phone);
+        assertThat(me.fullName()).isEqualTo("Sara Ahmed");
         assertThat(me.balance()).isZero();
+        String hash = jdbc.sql("SELECT password_hash FROM users WHERE phone = ?").param(phone).query(String.class).single();
+        assertThat(hash).isNotEqualTo(PASSWORD).startsWith("$2");   // a BCrypt hash, never the password itself
+    }
+
+    @Test
+    void loginNeedsPasswordAndCode() {
+        String phone = randomPhone();
+        TestApi.signUp(http, sms, phone, "Sara Ahmed", PASSWORD);
+
+        String token = TestApi.login(http, sms, phone, PASSWORD);
+
+        assertThat(me(token).phone()).isEqualTo(phone);
+    }
+
+    @Test
+    void samePhoneCannotSignUpTwice() {
+        String phone = randomPhone();
+        TestApi.signUp(http, sms, phone, "Ali Khan", PASSWORD);
+
+        assertProblem(409, "PHONE_ALREADY_REGISTERED",
+                () -> post(http, "/api/v1/auth/signup", new SignupRequest(phone, "Someone Else", "other-password"), OtpSentResponse.class));
     }
 
     @Test
     void wrongPasswordIsRejected() {
         String phone = randomPhone();
-        post("/api/v1/auth/signup", new SignupRequest(phone, "Sara Ahmed", "secret-password"), SignupResponse.class);
+        TestApi.signUp(http, sms, phone, "Sara Ahmed", PASSWORD);
 
-        assertThatThrownBy(() -> post("/api/v1/auth/login", new LoginRequest(phone, "wrong-password"), LoginResponse.class))
-                .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+        assertProblem(401, "INVALID_CREDENTIALS",
+                () -> post(http, "/api/v1/auth/login", new LoginRequest(phone, "wrong-password"), OtpSentResponse.class));
     }
 
     @Test
     void unknownPhoneIsRejected() {
-        assertThatThrownBy(() -> post("/api/v1/auth/login", new LoginRequest(randomPhone(), "secret-password"), LoginResponse.class))
-                .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+        assertProblem(401, "INVALID_CREDENTIALS",
+                () -> post(http, "/api/v1/auth/login", new LoginRequest(randomPhone(), PASSWORD), OtpSentResponse.class));
     }
 
     @Test
@@ -68,9 +96,7 @@ class AuthFlowTest {
 
     @Test
     void tamperedTokenIsRejected() {
-        String phone = randomPhone();
-        post("/api/v1/auth/signup", new SignupRequest(phone, "Sara Ahmed", "secret-password"), SignupResponse.class);
-        String token = post("/api/v1/auth/login", new LoginRequest(phone, "secret-password"), LoginResponse.class).accessToken();
+        String token = TestApi.signUp(http, sms, randomPhone(), "Sara Ahmed", PASSWORD);
 
         // Change one character in the middle of the signature.
         String[] parts = token.split("\\.");
@@ -78,19 +104,14 @@ class AuthFlowTest {
         String signature = parts[2].substring(0, 10) + (c == 'A' ? 'B' : 'A') + parts[2].substring(11);
         String tampered = parts[0] + "." + parts[1] + "." + signature;
 
-        assertThatThrownBy(() -> http.get().uri("/api/v1/me")
-                .header("Authorization", "Bearer " + tampered)
-                .retrieve().toBodilessEntity())
-                .isInstanceOf(HttpClientErrorException.Unauthorized.class);
+        assertThatThrownBy(() -> me(tampered)).isInstanceOf(HttpClientErrorException.Unauthorized.class);
     }
 
     @Test
     void loggedInUserCanLookUpARecipientByPhone() {
         String saraPhone = randomPhone();
-        post("/api/v1/auth/signup", new SignupRequest(saraPhone, "Sara Ahmed", "secret-password"), SignupResponse.class);
-        String aliPhone = randomPhone();
-        post("/api/v1/auth/signup", new SignupRequest(aliPhone, "Ali Khan", "secret-password"), SignupResponse.class);
-        String token = post("/api/v1/auth/login", new LoginRequest(aliPhone, "secret-password"), LoginResponse.class).accessToken();
+        TestApi.signUp(http, sms, saraPhone, "Sara Ahmed", PASSWORD);
+        String token = TestApi.signUp(http, sms, randomPhone(), "Ali Khan", PASSWORD);
 
         // {phone} is a URI variable, so "+" is sent as %2B and not read as a space.
         RecipientResponse sara = http.get().uri("/api/v1/recipients?phone={phone}", saraPhone)
@@ -104,15 +125,9 @@ class AuthFlowTest {
                 .isInstanceOf(HttpClientErrorException.NotFound.class);
     }
 
-    private <T> T post(String path, Object body, Class<T> type) {
-        return http.post().uri(path)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(type);
-    }
-
-    private static String randomPhone() {
-        return "+923" + String.format("%09d", ThreadLocalRandom.current().nextLong(1_000_000_000L));
+    private MeResponse me(String token) {
+        return http.get().uri("/api/v1/me")
+                .header("Authorization", "Bearer " + token)
+                .retrieve().body(MeResponse.class);
     }
 }

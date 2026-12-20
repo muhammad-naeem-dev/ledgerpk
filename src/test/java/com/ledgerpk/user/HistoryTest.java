@@ -1,5 +1,7 @@
 package com.ledgerpk.user;
 
+import com.ledgerpk.TestApi;
+import com.ledgerpk.user.internal.FakeSmsGateway;
 import com.ledgerpk.TestcontainersConfiguration;
 import com.ledgerpk.admin.TopUpRequest;
 import com.ledgerpk.admin.TopUpResponse;
@@ -37,6 +39,9 @@ class HistoryTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    FakeSmsGateway sms;
 
     RestClient http;
 
@@ -103,10 +108,7 @@ class HistoryTest {
     /** Signs up a new user and returns their phone number. */
     private String newUser(String fullName) {
         String phone = randomPhone();
-        http.post().uri("/api/v1/auth/signup")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new SignupRequest(phone, fullName, PASSWORD))
-                .retrieve().body(SignupResponse.class);
+        TestApi.signUp(http, sms, phone, fullName, PASSWORD);
         return phone;
     }
 
@@ -118,10 +120,7 @@ class HistoryTest {
     }
 
     private String login(String phone) {
-        return http.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new LoginRequest(phone, PASSWORD))
-                .retrieve().body(LoginResponse.class).accessToken();
+        return TestApi.login(http, sms, phone, PASSWORD);
     }
 
     private void topUp(String adminToken, String phone, long amount) {

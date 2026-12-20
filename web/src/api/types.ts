@@ -6,9 +6,12 @@ export type LoginResponse = {
   expiresIn: number
 }
 
-export type SignupResponse = {
-  userId: string
-  walletId: string
+/** A one-time code was sent by SMS. Send challengeId back with the code. */
+export type OtpSent = {
+  challengeId: string
+  sentTo: string
+  expiresInSeconds: number
+  resendInSeconds: number
 }
 
 export type Me = {

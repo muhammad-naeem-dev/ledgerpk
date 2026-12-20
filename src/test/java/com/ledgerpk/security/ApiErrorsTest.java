@@ -1,13 +1,11 @@
 package com.ledgerpk.security;
 
+import com.ledgerpk.TestApi;
+import com.ledgerpk.user.internal.FakeSmsGateway;
 import com.ledgerpk.TestcontainersConfiguration;
 import com.ledgerpk.admin.TopUpRequest;
 import com.ledgerpk.admin.TopUpResponse;
 import com.ledgerpk.transfer.TransferRequest;
-import com.ledgerpk.user.LoginRequest;
-import com.ledgerpk.user.LoginResponse;
-import com.ledgerpk.user.SignupRequest;
-import com.ledgerpk.user.SignupResponse;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +37,9 @@ class ApiErrorsTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    FakeSmsGateway sms;
 
     RestClient http;
 
@@ -145,10 +146,7 @@ class ApiErrorsTest {
     /** Signs up a new user and returns their phone number. */
     private String newUser() {
         String phone = randomPhone();
-        http.post().uri("/api/v1/auth/signup")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new SignupRequest(phone, "Test User", PASSWORD))
-                .retrieve().body(SignupResponse.class);
+        TestApi.signUp(http, sms, phone, "Test User", PASSWORD);
         return phone;
     }
 
@@ -163,10 +161,7 @@ class ApiErrorsTest {
     }
 
     private String login(String phone, String password) {
-        return http.post().uri("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(new LoginRequest(phone, password))
-                .retrieve().body(LoginResponse.class).accessToken();
+        return TestApi.login(http, sms, phone, password);
     }
 
     private static String randomPhone() {

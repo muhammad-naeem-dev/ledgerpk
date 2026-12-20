@@ -5,20 +5,54 @@ import type {
   LoginResponse,
   Me,
   NotificationItem,
+  OtpSent,
   Recipient,
   ReconciliationReport,
-  SignupResponse,
   TopUpResponse,
   TransferResponse,
   WalletStatusResponse,
 } from './types'
 
-export function login(body: { phone: string; password: string }) {
-  return api<LoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) })
+function post<T>(path: string, body: unknown) {
+  return api<T>(path, { method: 'POST', body: JSON.stringify(body) })
 }
 
+type CodeAnswer = { challengeId: string; code: string }
+
+/** Login step 1: the password. A code is then sent by SMS. */
+export function login(body: { phone: string; password: string }) {
+  return post<OtpSent>('/auth/login', body)
+}
+
+/** Login step 2: the code. */
+export function verifyLogin(body: CodeAnswer) {
+  return post<LoginResponse>('/auth/login/verify', body)
+}
+
+/** Signup step 1: the details. Nothing is created until the code is right. */
 export function signup(body: { phone: string; fullName: string; password: string }) {
-  return api<SignupResponse>('/auth/signup', { method: 'POST', body: JSON.stringify(body) })
+  return post<OtpSent>('/auth/signup', body)
+}
+
+/** Signup step 2: the code. Creates the account and logs in. */
+export function verifySignup(body: CodeAnswer) {
+  return post<LoginResponse>('/auth/signup/verify', body)
+}
+
+export function resendCode(challengeId: string) {
+  return post<OtpSent>('/auth/otp/resend', { challengeId })
+}
+
+export function forgotPassword(phone: string) {
+  return post<OtpSent>('/auth/password/forgot', { phone })
+}
+
+export function resetPassword(body: CodeAnswer & { newPassword: string }) {
+  return post<void>('/auth/password/reset', body)
+}
+
+export function changePassword(body: { currentPassword: string; newPassword: string }) {
+  return post<void>('/me/password', body)
 }
 
 export function getMe() {

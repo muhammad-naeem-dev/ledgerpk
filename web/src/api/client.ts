@@ -34,6 +34,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     throw await toApiError(response)
   }
+  if (response.status === 204) {
+    return undefined as T   // No Content: nothing to read
+  }
   return (await response.json()) as T
 }
 
@@ -59,6 +62,13 @@ const friendlyMessages: Record<string, string> = {
   LOGIN_LOCKED: 'Too many wrong passwords. Please wait 15 minutes and try again.',
   RATE_LIMITED: 'Too many requests. Please wait a minute and try again.',
   INTERNAL_ERROR: 'Something went wrong on our side. Please try again.',
+  OTP_INVALID: 'That code is wrong. Check the SMS and try again.',
+  OTP_EXPIRED: 'This code has expired. Ask for a new one.',
+  OTP_ATTEMPTS_EXCEEDED: 'Too many wrong codes. Ask for a new one.',
+  OTP_START_AGAIN: 'This request has ended. Please go back and start again.',
+  OTP_RESEND_TOO_SOON: 'Please wait a moment before asking for a new code.',
+  OTP_LIMIT: 'Too many codes were sent to this number. Please try again in an hour.',
+  WRONG_PASSWORD: 'Your current password is wrong.',
 }
 
 /** Text to show the user for any error thrown by api(). */

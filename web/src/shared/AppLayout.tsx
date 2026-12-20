@@ -9,6 +9,7 @@ const userPages = [
   { key: '/', label: 'Home' },
   { key: '/passbook', label: 'Passbook' },
   { key: '/send', label: 'Send money' },
+  { key: '/security', label: 'Security' },
 ]
 
 /** The frame around every page after login: a top bar and the page in the middle. */

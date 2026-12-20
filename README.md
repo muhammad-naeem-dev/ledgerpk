@@ -105,7 +105,10 @@ docker compose up -d          # PostgreSQL on 5432 and Kafka on 9092
 ./mvnw spring-boot:run        # on Windows: .\mvnw.cmd spring-boot:run
 ```
 
-Flyway creates the schema on first start. To make an admin, sign up normally and then run:
+Flyway creates the schema on first start. Signup and login ask for a 6-digit SMS code. No real SMS is sent:
+the backend log shows each message on a line starting with `[FAKE SMS]`.
+
+To make an admin, sign up normally and then run:
 
 ```sql
 UPDATE users SET role = 'ADMIN' WHERE phone = '+923000000001';
@@ -124,7 +127,9 @@ Run all tests (Testcontainers starts its own PostgreSQL and Kafka):
 ./mvnw verify
 ```
 
-The JWT secret in `application.properties` is for development only. Set `JWT_SECRET` in any other environment.
+The JWT and OTP secrets in `application.properties` are for development only. In production, start with
+`SPRING_PROFILES_ACTIVE=prod` and set `JWT_SECRET`, `OTP_SECRET`, `DATABASE_URL`, `DATABASE_USERNAME`,
+`DATABASE_PASSWORD` and `KAFKA_BOOTSTRAP_SERVERS`; the app refuses to start if one is missing.
 
 ## Roadmap
 

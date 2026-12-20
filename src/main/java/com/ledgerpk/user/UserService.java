@@ -1,20 +1,12 @@
 package com.ledgerpk.user;
 
 import com.ledgerpk.ledger.Ledger;
-import com.ledgerpk.security.AccessToken;
-import com.ledgerpk.security.RateLimits;
-import com.ledgerpk.security.TokenService;
-import com.ledgerpk.shared.PhoneMask;
 import com.ledgerpk.user.internal.User;
 import com.ledgerpk.user.internal.UserRepository;
-import jakarta.persistence.EntityManager;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,54 +15,12 @@ import java.util.UUID;
 @Service
 public class UserService {
 
-    private static final Logger log = LoggerFactory.getLogger(UserService.class);
-
     private final UserRepository users;
-    private final EntityManager entityManager;
     private final Ledger ledger;
-    private final PasswordEncoder passwordEncoder;
-    private final TokenService tokens;
-    private final RateLimits rateLimits;
-    private final String dummyHash;
 
-    public UserService(UserRepository users, EntityManager entityManager, Ledger ledger,
-                       PasswordEncoder passwordEncoder, TokenService tokens, RateLimits rateLimits) {
+    public UserService(UserRepository users, Ledger ledger) {
         this.users = users;
-        this.entityManager = entityManager;
         this.ledger = ledger;
-        this.passwordEncoder = passwordEncoder;
-        this.tokens = tokens;
-        this.rateLimits = rateLimits;
-        this.dummyHash = passwordEncoder.encode("not-a-real-password");
-    }
-
-    /** Creates the user and an empty wallet in one transaction: both exist, or neither does. */
-    @Transactional
-    public SignupResponse signup(SignupRequest request) {
-        if (users.existsByPhone(request.phone())) {
-            throw new PhoneAlreadyRegisteredException();
-        }
-        User user = User.create(request.phone(), request.fullName().strip(), passwordEncoder.encode(request.password()));
-        entityManager.persist(user);
-        UUID walletId = ledger.openUserWallet(user.getId());
-        return new SignupResponse(user.getId(), walletId);
-    }
-
-    @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
-        rateLimits.checkLoginAllowed(request.phone());
-        User user = users.findByPhone(request.phone()).orElse(null);
-        // Check a hash even when the phone is unknown, so the response time does not reveal which phones exist.
-        String hash = (user != null) ? user.getPasswordHash() : dummyHash;
-        boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
-        if (user == null || !passwordMatches) {
-            rateLimits.recordLoginFailure(request.phone());
-            log.warn("Failed login for {}", PhoneMask.mask(request.phone()));
-            throw new InvalidCredentialsException();
-        }
-        rateLimits.clearLoginFailures(request.phone());
-        AccessToken token = tokens.issue(user.getId(), user.getRole().name());
-        return new LoginResponse(token.value(), "Bearer", token.expiresInSeconds());
     }
 
     @Transactional(readOnly = true)
