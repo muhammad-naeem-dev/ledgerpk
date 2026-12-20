@@ -1,16 +1,22 @@
 package com.ledgerpk;
 
+import com.ledgerpk.admin.TopUpRequest;
+import com.ledgerpk.transfer.TransferRequest;
+import com.ledgerpk.transfer.TransferResponse;
 import com.ledgerpk.user.LoginRequest;
 import com.ledgerpk.user.LoginResponse;
+import com.ledgerpk.user.MeResponse;
 import com.ledgerpk.user.OtpSentResponse;
 import com.ledgerpk.user.SignupRequest;
 import com.ledgerpk.user.VerifyCodeRequest;
 import com.ledgerpk.user.internal.FakeSmsGateway;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,6 +30,50 @@ public final class TestApi {
     private static final Pattern CODE = Pattern.compile("\\b(\\d{6})\\b");
 
     private TestApi() {
+    }
+
+    /** A signed-up user: their phone and an access token. */
+    public record TestUser(String phone, String token) {
+    }
+
+    public static TestUser newUser(RestClient http, FakeSmsGateway sms, String fullName) {
+        String phone = randomPhone();
+        return new TestUser(phone, signUp(http, sms, phone, fullName, "secret-password"));
+    }
+
+    /** A new user made admin. Logs in again, because the role is read into the token at login. */
+    public static TestUser newAdmin(RestClient http, FakeSmsGateway sms, JdbcClient jdbc) {
+        TestUser user = newUser(http, sms, "Test Admin");
+        jdbc.sql("UPDATE users SET role = 'ADMIN' WHERE phone = ?").param(user.phone()).update();
+        return new TestUser(user.phone(), login(http, sms, user.phone(), "secret-password"));
+    }
+
+    public static void topUp(RestClient http, String adminToken, String phone, long amount) {
+        http.post().uri("/api/v1/admin/topups")
+                .header("Authorization", "Bearer " + adminToken)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new TopUpRequest(phone, amount))
+                .retrieve().toBodilessEntity();
+    }
+
+    public static TransferResponse send(RestClient http, String token, String toPhone, long amount) {
+        return http.post().uri("/api/v1/transfers")
+                .header("Authorization", "Bearer " + token)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new TransferRequest(toPhone, amount))
+                .retrieve().body(TransferResponse.class);
+    }
+
+    public static MeResponse me(RestClient http, String token) {
+        return http.get().uri("/api/v1/me")
+                .header("Authorization", "Bearer " + token)
+                .retrieve().body(MeResponse.class);
+    }
+
+    public static long balance(RestClient http, String token) {
+        return me(http, token).balance();
     }
 
     /** Signs up and enters the SMS code. Returns an access token. */

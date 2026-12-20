@@ -1,5 +1,6 @@
 import { api } from './client'
 import type {
+  AdminTransferRow,
   AdminUsersPage,
   HistoryPage,
   LoginResponse,
@@ -7,6 +8,7 @@ import type {
   NotificationItem,
   OtpSent,
   Recipient,
+  ReversalResponse,
   ReconciliationReport,
   TopUpResponse,
   TransferResponse,
@@ -104,6 +106,14 @@ export function adminTopUp(idempotencyKey: string, body: { phone: string; amount
 
 export function adminSetWalletStatus(action: 'freeze' | 'unfreeze', body: { phone: string; reason: string }) {
   return api<WalletStatusResponse>(`/admin/wallets/${action}`, { method: 'POST', body: JSON.stringify(body) })
+}
+
+export function adminUserTransfers(userId: string) {
+  return api<AdminTransferRow[]>(`/admin/users/${userId}/transfers`)
+}
+
+export function adminReverseTransfer(transferId: string, reason: string) {
+  return post<ReversalResponse>(`/admin/transfers/${transferId}/reversal`, { reason })
 }
 
 export function runReconciliation() {

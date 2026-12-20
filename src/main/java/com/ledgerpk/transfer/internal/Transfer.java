@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -21,6 +22,9 @@ public class Transfer {
 
     @Column(name = "sender_user_id")
     private UUID senderUserId;
+
+    @Column(name = "receiver_user_id")
+    private UUID receiverUserId;
 
     @Column(name = "idempotency_key")
     private UUID idempotencyKey;
@@ -46,21 +50,26 @@ public class Transfer {
     @Column(name = "ledger_transaction_id")
     private UUID ledgerTransactionId;
 
+    @Column(name = "created_at")
+    private Instant createdAt;
+
     protected Transfer() {
         // for JPA
     }
 
     public static Transfer pending(UUID senderUserId, UUID idempotencyKey, String requestHash,
-                                   UUID fromAccountId, UUID toAccountId, long amount) {
+                                   UUID fromAccountId, UUID toAccountId, UUID receiverUserId, long amount) {
         Transfer transfer = new Transfer();
         transfer.id = UUID.randomUUID();
         transfer.senderUserId = senderUserId;
+        transfer.receiverUserId = receiverUserId;
         transfer.idempotencyKey = idempotencyKey;
         transfer.requestHash = requestHash;
         transfer.fromAccountId = fromAccountId;
         transfer.toAccountId = toAccountId;
         transfer.amount = amount;
         transfer.status = TransferStatus.PENDING;
+        transfer.createdAt = Instant.now();
         return transfer;
     }
 
@@ -76,6 +85,31 @@ public class Transfer {
 
     public boolean hasRequestHash(String hash) {
         return requestHash.equals(hash);
+    }
+
+    /** The sender sees every transfer; the receiver only one that moved money. */
+    public boolean isVisibleTo(UUID userId) {
+        return senderUserId.equals(userId) || (receiverUserId.equals(userId) && status == TransferStatus.POSTED);
+    }
+
+    public UUID getSenderUserId() {
+        return senderUserId;
+    }
+
+    public UUID getReceiverUserId() {
+        return receiverUserId;
+    }
+
+    public UUID getFromAccountId() {
+        return fromAccountId;
+    }
+
+    public UUID getToAccountId() {
+        return toAccountId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 
     public UUID getId() {

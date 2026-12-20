@@ -3,6 +3,7 @@ package com.ledgerpk.notification;
 import com.ledgerpk.admin.TopUpCompleted;
 import com.ledgerpk.notification.internal.NotificationStore;
 import com.ledgerpk.transfer.TransferCompleted;
+import com.ledgerpk.transfer.TransferReversed;
 import com.ledgerpk.user.UserService;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,14 @@ public class NotificationListener {
     @ApplicationModuleListener
     public void on(TopUpCompleted event) {
         store.add(event.userId(), event.topUpId(), rupees(event.amount()) + " was added to your wallet");
+    }
+
+    @ApplicationModuleListener
+    public void on(TransferReversed event) {
+        String amount = rupees(event.amount());
+        store.add(event.senderUserId(), event.reversalId(), amount + " from a reversed transfer was returned to your wallet");
+        store.add(event.receiverUserId(), event.reversalId(),
+                amount + " was taken back from your wallet because a transfer to you was reversed");
     }
 
     /** 20000 paisa → "Rs 200", 20050 → "Rs 200.50". */

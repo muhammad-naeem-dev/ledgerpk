@@ -83,6 +83,19 @@ public class Ledger {
 
     @Transactional
     public PostingResult post(Posting posting) {
+        return post(posting, false);
+    }
+
+    /**
+     * An admin correction, such as a reversal. It may move money in a frozen wallet: freezing stops the
+     * user, not the support team. Every other rule still holds, so a wallet still cannot go below zero.
+     */
+    @Transactional
+    public PostingResult postCorrection(Posting posting) {
+        return post(posting, true);
+    }
+
+    private PostingResult post(Posting posting, boolean allowFrozen) {
         // 1. Lock every account in the same order (sorted by id), so two postings never deadlock.
         Map<UUID, Account> locked = new HashMap<>();
         for (UUID id : new TreeSet<>(posting.lines().stream().map(Posting.Line::accountId).toList())) {
@@ -95,7 +108,7 @@ public class Ledger {
 
         // 2. Business checks. Nothing has been written yet, so a rejection changes nothing.
         for (Account account : locked.values()) {
-            if (account.isFrozen()) {
+            if (account.isFrozen() && !allowFrozen) {
                 return new PostingResult.Rejected(PostingResult.Reason.ACCOUNT_FROZEN);
             }
             long debits = sum(posting, account.getId(), Direction.DEBIT);

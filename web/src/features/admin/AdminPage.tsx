@@ -8,6 +8,7 @@ import { adminListUsers, getMe, runReconciliation } from '../../api/ledgerpk'
 import type { AdminUserRow } from '../../api/types'
 import { formatDateTime, formatMoney } from '../../shared/formatMoney'
 import { TopUpModal } from './TopUpModal'
+import { UserTransfersDrawer } from './UserTransfersDrawer'
 import { WalletStatusModal } from './WalletStatusModal'
 
 const PAGE_SIZE = 20
@@ -68,6 +69,7 @@ function UsersCard() {
   const [page, setPage] = useState(0)
   const [topUpFor, setTopUpFor] = useState<AdminUserRow | null>(null)
   const [statusFor, setStatusFor] = useState<AdminUserRow | null>(null)
+  const [transfersFor, setTransfersFor] = useState<AdminUserRow | null>(null)
 
   const users = useQuery({
     queryKey: ['admin-users', query, page],
@@ -104,6 +106,9 @@ function UsersCard() {
       align: 'right',
       render: (_value, user) => (
         <Flex gap={8} justify="end">
+          <Button size="small" onClick={() => setTransfersFor(user)}>
+            Transfers
+          </Button>
           <Button size="small" onClick={() => setTopUpFor(user)} disabled={user.frozen}>
             Top up
           </Button>
@@ -145,6 +150,9 @@ function UsersCard() {
       )}
       {topUpFor && <TopUpModal key={topUpFor.userId} user={topUpFor} onClose={() => setTopUpFor(null)} />}
       {statusFor && <WalletStatusModal key={statusFor.userId} user={statusFor} onClose={() => setStatusFor(null)} />}
+      {transfersFor && (
+        <UserTransfersDrawer key={transfersFor.userId} user={transfersFor} onClose={() => setTransfersFor(null)} />
+      )}
     </Card>
   )
 }

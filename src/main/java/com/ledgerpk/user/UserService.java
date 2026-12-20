@@ -10,7 +10,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class UserService {
@@ -30,6 +33,24 @@ public class UserService {
         UUID walletId = ledger.walletOf(userId);
         return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), walletId, ledger.balanceOf(walletId),
                 user.getRole().name());
+    }
+
+    /** Phone and name of one user. */
+    @Transactional(readOnly = true)
+    public UserSummary summaryOf(UUID userId) {
+        return users.findById(userId)
+                .map(UserService::toSummary)
+                .orElseThrow(() -> new IllegalStateException("User not found: " + userId));
+    }
+
+    /** Phone and name of many users in one query, keyed by user id. */
+    @Transactional(readOnly = true)
+    public Map<UUID, UserSummary> summariesOf(Collection<UUID> userIds) {
+        return users.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, UserService::toSummary));
+    }
+
+    private static UserSummary toSummary(User user) {
+        return new UserSummary(user.getId(), user.getPhone(), user.getFullName(), user.getRole().name());
     }
 
     /** The id of the user with this phone number. */

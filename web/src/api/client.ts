@@ -69,6 +69,10 @@ const friendlyMessages: Record<string, string> = {
   OTP_RESEND_TOO_SOON: 'Please wait a moment before asking for a new code.',
   OTP_LIMIT: 'Too many codes were sent to this number. Please try again in an hour.',
   WRONG_PASSWORD: 'Your current password is wrong.',
+  DAILY_LIMIT_EXCEEDED: 'This would go over your daily limit of Rs 100,000. Try a smaller amount or wait until tomorrow.',
+  TRANSFER_NOT_FOUND: 'This transfer was not found.',
+  ALREADY_REVERSED: 'This transfer was already reversed.',
+  NOT_REVERSIBLE: 'Only a transfer that moved money can be reversed.',
 }
 
 /** Text to show the user for any error thrown by api(). */

@@ -101,3 +101,23 @@ export type ReconciliationReport = {
   }[]
   unbalancedTransactions: string[]
 }
+
+/** One transfer of the user an admin is looking at, from that user's side. */
+export type AdminTransferRow = {
+  transferId: string
+  createdAt: string
+  direction: 'SENT' | 'RECEIVED'
+  counterpartyName: string
+  counterpartyPhone: string
+  amount: number
+  status: 'PENDING' | 'POSTED' | 'REJECTED'
+  failureCode: string | null
+  reversed: boolean
+}
+
+export type ReversalResponse = {
+  reversalId: string
+  transferId: string
+  amount: number
+  transactionId: string
+}
