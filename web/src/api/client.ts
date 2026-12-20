@@ -56,6 +56,9 @@ const friendlyMessages: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'Your balance is too low for this amount.',
   ACCOUNT_FROZEN: 'This wallet is frozen, so money cannot move. Please contact support.',
   IDEMPOTENCY_KEY_REUSED: 'This payment was already sent with different details. Start again.',
+  LOGIN_LOCKED: 'Too many wrong passwords. Please wait 15 minutes and try again.',
+  RATE_LIMITED: 'Too many requests. Please wait a minute and try again.',
+  INTERNAL_ERROR: 'Something went wrong on our side. Please try again.',
 }
 
 /** Text to show the user for any error thrown by api(). */

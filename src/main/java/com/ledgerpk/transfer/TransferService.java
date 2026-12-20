@@ -3,6 +3,7 @@ package com.ledgerpk.transfer;
 import com.ledgerpk.ledger.Ledger;
 import com.ledgerpk.ledger.Posting;
 import com.ledgerpk.ledger.PostingResult;
+import com.ledgerpk.security.RateLimits;
 import com.ledgerpk.shared.IdempotencyKeyException;
 import com.ledgerpk.transfer.internal.Transfer;
 import com.ledgerpk.transfer.internal.TransferRepository;
@@ -25,13 +26,15 @@ public class TransferService {
     private final UserService users;
     private final Ledger ledger;
     private final ApplicationEventPublisher events;
+    private final RateLimits rateLimits;
 
     public TransferService(TransferRepository transfers, UserService users, Ledger ledger,
-                           ApplicationEventPublisher events) {
+                           ApplicationEventPublisher events, RateLimits rateLimits) {
         this.transfers = transfers;
         this.users = users;
         this.ledger = ledger;
         this.events = events;
+        this.rateLimits = rateLimits;
     }
 
     /**
@@ -52,7 +55,10 @@ public class TransferService {
             return toResponse(previous.get());
         }
 
-        // 2. Checks that do not depend on balances. They fail before anything is stored.
+        // 2. A retry above was free; a new transfer counts against the per-minute limit.
+        rateLimits.checkTransfer(senderUserId);
+
+        // 3. Checks that do not depend on balances. They fail before anything is stored.
         UUID fromWallet = ledger.walletOf(senderUserId);
         UUID receiverUserId = users.idOfPhone(request.toPhone());
         UUID toWallet = ledger.walletOf(receiverUserId);
@@ -60,11 +66,11 @@ public class TransferService {
             throw new CannotSendToSelfException();
         }
 
-        // 3. Claim the key before moving money. Two copies at the same moment: the second waits, then fails (409).
+        // 4. Claim the key before moving money. Two copies at the same moment: the second waits, then fails (409).
         Transfer transfer = transfers.saveAndFlush(
                 Transfer.pending(senderUserId, idempotencyKey, requestHash, fromWallet, toWallet, request.amount()));
 
-        // 4. Move the money. The ledger locks both wallets, so parallel transfers cannot overdraw.
+        // 5. Move the money. The ledger locks both wallets, so parallel transfers cannot overdraw.
         PostingResult result = ledger.post(Posting.transfer(fromWallet, toWallet, request.amount(), "Transfer"));
         switch (result) {
             case PostingResult.Posted posted -> {
