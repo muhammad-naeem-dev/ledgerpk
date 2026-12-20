@@ -8,6 +8,7 @@ import com.ledgerpk.ledger.PostingResult;
 import com.ledgerpk.ledger.SystemAccounts;
 import com.ledgerpk.shared.IdempotencyKeyException;
 import com.ledgerpk.user.UserService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +21,13 @@ public class TopUpService {
     private final TopUpRepository topUps;
     private final UserService users;
     private final Ledger ledger;
+    private final ApplicationEventPublisher events;
 
-    public TopUpService(TopUpRepository topUps, UserService users, Ledger ledger) {
+    public TopUpService(TopUpRepository topUps, UserService users, Ledger ledger, ApplicationEventPublisher events) {
         this.topUps = topUps;
         this.users = users;
         this.ledger = ledger;
+        this.events = events;
     }
 
     /**
@@ -34,7 +37,8 @@ public class TopUpService {
     @Transactional
     public TopUpResponse topUp(UUID adminUserId, String idempotencyKey, TopUpRequest request) {
         IdempotencyKeyException.check(idempotencyKey);
-        UUID walletId = ledger.walletOf(users.idOfPhone(request.phone()));
+        UUID userId = users.idOfPhone(request.phone());
+        UUID walletId = ledger.walletOf(userId);
 
         // 1. A retry of a request we already handled gets the same answer, and no new money.
         Optional<TopUp> previous = topUps.findByAdminUserIdAndIdempotencyKey(adminUserId, idempotencyKey);
@@ -52,7 +56,10 @@ public class TopUpService {
         // 3. Move the money. A rejection throws, which also rolls back the claim from step 2.
         PostingResult result = ledger.post(Posting.transfer(SystemAccounts.CASH, walletId, request.amount(), "Top-up"));
         switch (result) {
-            case PostingResult.Posted posted -> topUp.recordPosting(posted.transactionId());
+            case PostingResult.Posted posted -> {
+                topUp.recordPosting(posted.transactionId());
+                events.publishEvent(new TopUpCompleted(topUp.getId(), userId, request.amount()));
+            }
             case PostingResult.Rejected rejected -> throw new TopUpRejectedException(rejected.reason());
         }
         return toResponse(topUp);

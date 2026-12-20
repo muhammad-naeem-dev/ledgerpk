@@ -72,4 +72,13 @@ public class UserService {
                 .map(User::getId)
                 .orElseThrow(UserNotFoundException::new);
     }
+
+
+    /** The full name of a user, e.g. for notifications. */
+    @Transactional(readOnly = true)
+    public String fullNameOf(UUID userId) {
+        return users.findById(userId)
+                .map(User::getFullName)
+                .orElseThrow(() -> new IllegalStateException("User not found: " + userId));
+    }
 }

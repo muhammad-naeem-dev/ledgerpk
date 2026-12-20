@@ -49,6 +49,11 @@
             <artifactId>spring-modulith-starter-core</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-starter-jdbc</artifactId>
+        </dependency>
+
         <!-- Security: login tokens (JWT) and password hashing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

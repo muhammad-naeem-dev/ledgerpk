@@ -7,6 +7,7 @@ import com.ledgerpk.shared.IdempotencyKeyException;
 import com.ledgerpk.transfer.internal.Transfer;
 import com.ledgerpk.transfer.internal.TransferRepository;
 import com.ledgerpk.user.UserService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,11 +24,14 @@ public class TransferService {
     private final TransferRepository transfers;
     private final UserService users;
     private final Ledger ledger;
+    private final ApplicationEventPublisher events;
 
-    public TransferService(TransferRepository transfers, UserService users, Ledger ledger) {
+    public TransferService(TransferRepository transfers, UserService users, Ledger ledger,
+                           ApplicationEventPublisher events) {
         this.transfers = transfers;
         this.users = users;
         this.ledger = ledger;
+        this.events = events;
     }
 
     /**
@@ -50,7 +54,8 @@ public class TransferService {
 
         // 2. Checks that do not depend on balances. They fail before anything is stored.
         UUID fromWallet = ledger.walletOf(senderUserId);
-        UUID toWallet = ledger.walletOf(users.idOfPhone(request.toPhone()));
+        UUID receiverUserId = users.idOfPhone(request.toPhone());
+        UUID toWallet = ledger.walletOf(receiverUserId);
         if (fromWallet.equals(toWallet)) {
             throw new CannotSendToSelfException();
         }
@@ -62,7 +67,11 @@ public class TransferService {
         // 4. Move the money. The ledger locks both wallets, so parallel transfers cannot overdraw.
         PostingResult result = ledger.post(Posting.transfer(fromWallet, toWallet, request.amount(), "Transfer"));
         switch (result) {
-            case PostingResult.Posted posted -> transfer.markPosted(posted.transactionId());
+            case PostingResult.Posted posted -> {
+                transfer.markPosted(posted.transactionId());
+                // Stored in the outbox in this same transaction; listeners run after the commit.
+                events.publishEvent(new TransferCompleted(transfer.getId(), senderUserId, receiverUserId, request.amount()));
+            }
             case PostingResult.Rejected rejected -> transfer.markRejected(rejected.reason().name());
         }
         return toResponse(transfer);
