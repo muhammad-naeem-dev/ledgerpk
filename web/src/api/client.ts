@@ -1,0 +1,62 @@
+import { clearSession, getToken } from '../features/auth/session'
+
+/** An error answer from the API, read from its RFC 9457 problem details. */
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+
+  constructor(status: number, code: string, message: string) {
+    super(message)
+    this.status = status
+    this.code = code
+  }
+}
+
+/** Calls /api/v1{path} with the session token and turns error answers into ApiError. */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('Accept', 'application/json')
+  if (init.body !== undefined) {
+    headers.set('Content-Type', 'application/json')
+  }
+  const token = getToken()
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  const response = await fetch(`/api/v1${path}`, { ...init, headers })
+
+  if (response.status === 401 && token) {
+    // The token expired or was rejected: forget it and start again at the login page.
+    clearSession()
+    window.location.assign('/login')
+  }
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+  return (await response.json()) as T
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  const fallback = `HTTP_${response.status}`
+  try {
+    const problem = await response.json()
+    return new ApiError(response.status, problem.code ?? fallback, problem.detail ?? problem.title ?? fallback)
+  } catch {
+    // Some answers, such as Spring Security's 401, have no body.
+    return new ApiError(response.status, fallback, response.statusText || 'Request failed')
+  }
+}
+
+const friendlyMessages: Record<string, string> = {
+  INVALID_CREDENTIALS: 'Phone number or password is wrong.',
+  PHONE_ALREADY_REGISTERED: 'This phone number already has an account. Log in instead.',
+}
+
+/** Text to show the user for any error thrown by api(). */
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    return friendlyMessages[error.code] ?? error.message
+  }
+  return 'Could not reach LedgerPK. Is the backend running?'
+}

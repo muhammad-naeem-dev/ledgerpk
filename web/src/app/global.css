@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+}
+
+/* Money: digits of equal width so amounts line up in columns. */
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
