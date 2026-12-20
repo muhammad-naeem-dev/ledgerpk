@@ -1,6 +1,7 @@
 package com.ledgerpk.ledger;
 
 import com.ledgerpk.ledger.internal.Account;
+import com.ledgerpk.ledger.internal.AccountKind;
 import com.ledgerpk.ledger.internal.AccountRepository;
 import com.ledgerpk.ledger.internal.AccountStatus;
 import com.ledgerpk.ledger.internal.LedgerEntry;
@@ -9,6 +10,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +54,19 @@ public class Ledger {
         return accounts.findWalletOf(userId)
                 .map(Account::getId)
                 .orElseThrow(() -> new IllegalArgumentException("No wallet for user: " + userId));
+    }
+
+    /** Wallet id, balance and status for many users at once, in one query. Keyed by user id. */
+    @Transactional(readOnly = true)
+    public Map<UUID, WalletSummary> walletsOf(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, WalletSummary> wallets = new HashMap<>();
+        for (Account wallet : accounts.findByUserIdInAndKind(userIds, AccountKind.USER_WALLET)) {
+            wallets.put(wallet.getUserId(), new WalletSummary(wallet.getId(), wallet.balance(), wallet.isFrozen()));
+        }
+        return wallets;
     }
 
     /** Freezes an account: no money can go out or come in. Returns false if it was already frozen. */

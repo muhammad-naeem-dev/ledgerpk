@@ -1,39 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Empty, Flex, Skeleton, Statistic, Table, Typography } from 'antd'
-import type { TableProps } from 'antd'
+import { Button, Card, Flex, Skeleton, Statistic, Typography } from 'antd'
 import { useNavigate } from 'react-router'
 import { errorMessage } from '../../api/client'
 import { getHistory, getMe } from '../../api/ledgerpk'
-import type { HistoryItem } from '../../api/types'
-import { Amount } from '../../shared/Amount'
-import { formatDateTime, formatMoney } from '../../shared/formatMoney'
-
-const columns: TableProps<HistoryItem>['columns'] = [
-  {
-    title: 'Date',
-    dataIndex: 'createdAt',
-    width: 190,
-    render: (value: string) => formatDateTime(value),
-  },
-  {
-    title: 'Details',
-    key: 'details',
-    render: (_value, item) => (
-      <Flex vertical>
-        <span>
-          {item.type === 'IN' ? 'From' : 'To'} {item.counterpartyName}
-        </span>
-        <Typography.Text type="secondary">{item.description}</Typography.Text>
-      </Flex>
-    ),
-  },
-  {
-    title: 'Amount',
-    dataIndex: 'amount',
-    align: 'right',
-    render: (_value, item) => <Amount type={item.type} paisa={item.amount} />,
-  },
-]
+import { formatMoney } from '../../shared/formatMoney'
+import { HistoryTable } from './HistoryTable'
 
 export function HomePage() {
   const navigate = useNavigate()
@@ -55,18 +26,14 @@ export function HomePage() {
         )}
       </Card>
 
-      <Card title="Recent activity">
+      <Card
+        title="Recent activity"
+        extra={<Button type="link" onClick={() => navigate('/passbook')}>View all</Button>}
+      >
         {recent.isError ? (
           <Typography.Text type="danger">{errorMessage(recent.error)}</Typography.Text>
         ) : (
-          <Table<HistoryItem>
-            rowKey="entryId"
-            columns={columns}
-            dataSource={recent.data?.items}
-            loading={recent.isPending}
-            pagination={false}
-            locale={{ emptyText: <Empty description="No money in or out yet" /> }}
-          />
+          <HistoryTable items={recent.data?.items} loading={recent.isPending} />
         )}
       </Card>
     </Flex>

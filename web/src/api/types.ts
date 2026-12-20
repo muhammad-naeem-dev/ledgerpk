@@ -17,6 +17,7 @@ export type Me = {
   fullName: string
   walletId: string
   balance: number
+  role: 'USER' | 'ADMIN'
 }
 
 export type HistoryItem = {
@@ -35,7 +36,6 @@ export type HistoryPage = {
   nextCursor: number | null
 }
 
-
 export type Recipient = {
   phone: string
   fullName: string
@@ -47,4 +47,54 @@ export type TransferResponse = {
   amount: number
   transactionId: string | null
   failureCode: string | null
+}
+
+export type NotificationItem = {
+  id: string
+  message: string
+  createdAt: string
+}
+
+export type AdminUserRow = {
+  userId: string
+  phone: string
+  fullName: string
+  role: 'USER' | 'ADMIN'
+  walletId: string | null
+  balance: number
+  frozen: boolean
+}
+
+export type AdminUsersPage = {
+  items: AdminUserRow[]
+  page: number
+  size: number
+  total: number
+}
+
+export type TopUpResponse = {
+  topUpId: string
+  transactionId: string
+  walletId: string
+  amount: number
+}
+
+export type WalletStatusResponse = {
+  walletId: string
+  status: 'ACTIVE' | 'FROZEN'
+  changed: boolean
+}
+
+export type ReconciliationReport = {
+  ok: boolean
+  checkedAt: string
+  accountsChecked: number
+  accountMismatches: {
+    accountId: string
+    postedDebits: number
+    postedCredits: number
+    entryDebits: number
+    entryCredits: number
+  }[]
+  unbalancedTransactions: string[]
 }

@@ -88,6 +88,10 @@ public class Account {
         return true;
     }
 
+    public UUID getUserId() {
+        return userId;
+    }
+
     public UUID getId() {
         return id;
     }

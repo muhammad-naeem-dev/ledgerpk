@@ -1,15 +1,24 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Flex, Layout, theme, Typography } from 'antd'
-import { Outlet, useNavigate } from 'react-router'
+import { Button, Flex, Layout, Menu, theme, Typography } from 'antd'
+import { Outlet, useLocation, useNavigate } from 'react-router'
 import { getMe } from '../api/ledgerpk'
 import { clearSession } from '../features/auth/session'
+import { NotificationBell } from './NotificationBell'
+
+const userPages = [
+  { key: '/', label: 'Home' },
+  { key: '/passbook', label: 'Passbook' },
+  { key: '/send', label: 'Send money' },
+]
 
 /** The frame around every page after login: a top bar and the page in the middle. */
 export function AppLayout() {
   const { token } = theme.useToken()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: getMe })
+  const pages = me.data?.role === 'ADMIN' ? [...userPages, { key: '/admin', label: 'Admin' }] : userPages
 
   function logOut() {
     clearSession()
@@ -30,7 +39,14 @@ export function AppLayout() {
           <Typography.Text strong style={{ fontSize: 18, color: token.colorPrimary }}>
             LedgerPK
           </Typography.Text>
-          <div style={{ flex: 1 }} />
+          <Menu
+            mode="horizontal"
+            selectedKeys={[location.pathname]}
+            items={pages}
+            onClick={({ key }) => navigate(key)}
+            style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
+          />
+          {me.isSuccess && <NotificationBell userId={me.data.userId} />}
           {me.isSuccess && <Typography.Text type="secondary">{me.data.fullName}</Typography.Text>}
           <Button onClick={logOut}>Log out</Button>
         </Flex>

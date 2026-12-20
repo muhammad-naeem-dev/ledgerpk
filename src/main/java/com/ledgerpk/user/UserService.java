@@ -6,6 +6,10 @@ import com.ledgerpk.security.TokenService;
 import com.ledgerpk.user.internal.User;
 import com.ledgerpk.user.internal.UserRepository;
 import jakarta.persistence.EntityManager;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,7 +66,8 @@ public class UserService {
         User user = users.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("User not found: " + userId));
         UUID walletId = ledger.walletOf(userId);
-        return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), walletId, ledger.balanceOf(walletId));
+        return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), walletId, ledger.balanceOf(walletId),
+                user.getRole().name());
     }
 
     /** The id of the user with this phone number. */
@@ -89,5 +94,26 @@ public class UserService {
         return users.findByPhone(phone)
                 .map(user -> new RecipientResponse(user.getPhone(), user.getFullName()))
                 .orElseThrow(UserNotFoundException::new);
+    }
+
+    /**
+     * Users whose phone or name contains the query, sorted by name, one page at a time. For the admin screen.
+     * A phone typed the local way (0300...) also matches the stored +92300... form.
+     */
+    @Transactional(readOnly = true)
+    public UserPage search(String query, int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, 100), Sort.by("fullName"));
+        String text = query == null ? "" : query.strip();
+        Page<User> found;
+        if (text.isEmpty()) {
+            found = users.findAll(pageable);
+        } else {
+            String phonePart = text.startsWith("0") ? text.substring(1) : text;
+            found = users.findByPhoneContainingOrFullNameContainingIgnoreCase(phonePart, text, pageable);
+        }
+        return new UserPage(
+                found.map(user -> new UserSummary(user.getId(), user.getPhone(), user.getFullName(), user.getRole().name()))
+                        .getContent(),
+                found.getNumber(), found.getSize(), found.getTotalElements());
     }
 }
