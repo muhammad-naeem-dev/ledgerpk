@@ -7,6 +7,7 @@ import { errorMessage } from '../../api/client'
 import { adminListUsers, getMe, runReconciliation } from '../../api/ledgerpk'
 import type { AdminUserRow } from '../../api/types'
 import { formatDateTime, formatMoney } from '../../shared/formatMoney'
+import { PageHeader } from '../../shared/PageHeader'
 import { TopUpModal } from './TopUpModal'
 import { UserTransfersDrawer } from './UserTransfersDrawer'
 import { WalletStatusModal } from './WalletStatusModal'
@@ -21,6 +22,7 @@ export function AdminPage() {
   }
   return (
     <Flex vertical gap={24}>
+      <PageHeader title="Admin" back="/account" />
       <ReconciliationCard />
       <UsersCard />
     </Flex>
@@ -136,6 +138,7 @@ function UsersCard() {
       ) : (
         <Table<AdminUserRow>
           rowKey="userId"
+          scroll={{ x: 760 }}
           columns={columns}
           dataSource={users.data?.items}
           loading={users.isFetching}

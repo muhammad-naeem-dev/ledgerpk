@@ -5,8 +5,8 @@ import { errorMessage } from '../../api/client'
 import { resendCode } from '../../api/ledgerpk'
 import type { LoginResponse, OtpSent } from '../../api/types'
 
-/** The 6-box code input, as a form field named "code". */
-export function CodeField() {
+/** The 6-box code input, as a form field named "code". onComplete runs when all 6 digits are in. */
+export function CodeField({ onComplete }: { onComplete?: () => void }) {
   return (
     <Form.Item
       label="Code"
@@ -14,7 +14,7 @@ export function CodeField() {
       rules={[{ required: true, len: 6, message: 'Enter the 6-digit code' }]}
       extra={import.meta.env.DEV ? 'Demo: no real SMS is sent. Find the code in the backend log after [FAKE SMS].' : undefined}
     >
-      <Input.OTP length={6} formatter={(text) => text.replace(/\D/g, '')} />
+      <Input.OTP length={6} formatter={(text) => text.replace(/\D/g, '')} onChange={() => onComplete?.()} />
     </Form.Item>
   )
 }
@@ -64,6 +64,7 @@ type CodeStepProps = {
 
 /** Step 2 of login and signup: type the code that came by SMS. */
 export function CodeStep({ sent, verify, onVerified, onBack }: CodeStepProps) {
+  const [form] = Form.useForm<{ code: string }>()
   const mutation = useMutation({
     mutationFn: (values: { code: string }) => verify(values.code),
     onSuccess: onVerified,
@@ -75,8 +76,8 @@ export function CodeStep({ sent, verify, onVerified, onBack }: CodeStepProps) {
         We sent a 6-digit code to <Typography.Text strong>{sent.sentTo}</Typography.Text>. It works for{' '}
         {Math.round(sent.expiresInSeconds / 60)} minutes.
       </Typography.Paragraph>
-      <Form<{ code: string }> layout="vertical" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
-        <CodeField />
+      <Form<{ code: string }> form={form} layout="vertical" size="large" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
+        <CodeField onComplete={() => form.submit()} />
         {mutation.isError && (
           <Typography.Paragraph type="danger">{errorMessage(mutation.error)}</Typography.Paragraph>
         )}

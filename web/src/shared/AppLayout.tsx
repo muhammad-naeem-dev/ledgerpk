@@ -1,25 +1,30 @@
+import { FileTextOutlined, HomeOutlined, LogoutOutlined, SafetyOutlined, SendOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Flex, Layout, Menu, theme, Typography } from 'antd'
-import { Outlet, useLocation, useNavigate } from 'react-router'
+import { Button, Typography } from 'antd'
+import type { ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { getMe } from '../api/ledgerpk'
 import { clearSession } from '../features/auth/session'
-import { NotificationBell } from './NotificationBell'
+import { LogoMark } from './Logo'
+import { formatPhone } from './phone'
 
-const userPages = [
-  { key: '/', label: 'Home' },
-  { key: '/passbook', label: 'Passbook' },
-  { key: '/send', label: 'Send money' },
-  { key: '/security', label: 'Security' },
+type Tab = { to: string; label: string; icon: ReactNode }
+
+// Four destinations: a navigation bar holds three to five (Material 3). Admin is reached from Account.
+const tabs: Tab[] = [
+  { to: '/', label: 'Home', icon: <HomeOutlined /> },
+  { to: '/send', label: 'Send', icon: <SendOutlined /> },
+  { to: '/passbook', label: 'Passbook', icon: <FileTextOutlined /> },
+  { to: '/account', label: 'Account', icon: <UserOutlined /> },
 ]
 
-/** The frame around every page after login: a top bar and the page in the middle. */
+/** The frame around every page after login: a bottom bar on a phone, a side rail on a wider screen. */
 export function AppLayout() {
-  const { token } = theme.useToken()
-  const navigate = useNavigate()
   const location = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: getMe })
-  const pages = me.data?.role === 'ADMIN' ? [...userPages, { key: '/admin', label: 'Admin' }] : userPages
+  const wide = location.pathname.startsWith('/admin')
 
   function logOut() {
     clearSession()
@@ -28,33 +33,51 @@ export function AppLayout() {
   }
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Layout.Header
-        style={{
-          background: token.colorBgContainer,
-          borderBottom: `1px solid ${token.colorBorderSecondary}`,
-          paddingInline: 24,
-        }}
-      >
-        <Flex align="center" gap={16} style={{ height: '100%', maxWidth: 960, margin: '0 auto' }}>
-          <Typography.Text strong style={{ fontSize: 18, color: token.colorPrimary }}>
-            LedgerPK
-          </Typography.Text>
-          <Menu
-            mode="horizontal"
-            selectedKeys={[location.pathname]}
-            items={pages}
-            onClick={({ key }) => navigate(key)}
-            style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
-          />
-          {me.isSuccess && <NotificationBell userId={me.data.userId} />}
-          {me.isSuccess && <Typography.Text type="secondary">{me.data.fullName}</Typography.Text>}
-          <Button onClick={logOut}>Log out</Button>
-        </Flex>
-      </Layout.Header>
-      <Layout.Content style={{ padding: 24, width: '100%', maxWidth: 1008, margin: '0 auto' }}>
+    <div className="shell">
+      <aside className="rail">
+        <Link to="/" className="rail-brand">
+          <LogoMark size={30} />
+          LedgerPK
+        </Link>
+        <nav aria-label="Main">
+          {tabs.map((tab) => (
+            <NavLink key={tab.to} to={tab.to} end={tab.to === '/'} className="rail-item">
+              {tab.icon}
+              {tab.label}
+            </NavLink>
+          ))}
+          {me.data?.role === 'ADMIN' && (
+            <NavLink to="/admin" className="rail-item">
+              <SafetyOutlined />
+              Admin
+            </NavLink>
+          )}
+        </nav>
+        {me.data && (
+          <div className="rail-user">
+            <Typography.Text strong ellipsis style={{ display: 'block' }}>
+              {me.data.fullName}
+            </Typography.Text>
+            <div className="muted small">{formatPhone(me.data.phone)}</div>
+            <Button type="text" icon={<LogoutOutlined />} onClick={logOut} style={{ marginTop: 8, paddingInline: 8 }}>
+              Log out
+            </Button>
+          </div>
+        )}
+      </aside>
+
+      <main className={wide ? 'shell-main wide' : 'shell-main'}>
         <Outlet />
-      </Layout.Content>
-    </Layout>
+      </main>
+
+      <nav className="bottom-nav" aria-label="Main">
+        {tabs.map((tab) => (
+          <NavLink key={tab.to} to={tab.to} end={tab.to === '/'} className="nav-item">
+            <span className="nav-icon">{tab.icon}</span>
+            {tab.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
   )
 }

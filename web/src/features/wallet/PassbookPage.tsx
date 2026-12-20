@@ -1,41 +1,47 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { Button, Card, Flex, Typography } from 'antd'
+import { Button, Segmented, Typography } from 'antd'
+import { useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { getHistory } from '../../api/ledgerpk'
-import { HistoryTable } from './HistoryTable'
+import { PageHeader } from '../../shared/PageHeader'
+import { ActivityList } from './ActivityList'
 
-/** Every entry of the wallet, newest first, 20 at a time with the API's cursor. */
+type Filter = 'ALL' | 'IN' | 'OUT'
+
+const filters: { label: string; value: Filter }[] = [
+  { label: 'All', value: 'ALL' },
+  { label: 'Money in', value: 'IN' },
+  { label: 'Money out', value: 'OUT' },
+]
+
+/** Every movement of the user's money, newest first, 20 at a time (cursor pagination). */
 export function PassbookPage() {
+  const [filter, setFilter] = useState<Filter>('ALL')
   const history = useInfiniteQuery({
-    queryKey: ['history', 'all'],
-    queryFn: ({ pageParam }) => getHistory(pageParam, 20),
+    queryKey: ['history', 'pages'],
+    queryFn: ({ pageParam }) => getHistory(pageParam),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   })
 
-  const items = history.data?.pages.flatMap((page) => page.items)
+  const items = history.data?.pages.flatMap((page) => page.items) ?? []
+  const shown = filter === 'ALL' ? items : items.filter((item) => item.type === filter)
 
   return (
-    <Card title="Passbook">
-      {history.isError ? (
-        <Typography.Text type="danger">{errorMessage(history.error)}</Typography.Text>
-      ) : (
-        <Flex vertical gap={16}>
-          <HistoryTable items={items} loading={history.isPending} />
-          {history.hasNextPage && (
-            <Flex justify="center">
-              <Button onClick={() => history.fetchNextPage()} loading={history.isFetchingNextPage}>
-                Load more
-              </Button>
-            </Flex>
-          )}
-          {history.isSuccess && !history.hasNextPage && items && items.length > 0 && (
-            <Typography.Text type="secondary" style={{ textAlign: 'center' }}>
-              That is everything since your wallet was opened.
-            </Typography.Text>
-          )}
-        </Flex>
+    <>
+      <PageHeader title="Passbook" />
+      <Segmented<Filter> block options={filters} value={filter} onChange={setFilter} style={{ marginBottom: 16 }} />
+      {history.isError && <Typography.Paragraph type="danger">{errorMessage(history.error)}</Typography.Paragraph>}
+      <ActivityList
+        items={shown}
+        loading={history.isPending}
+        emptyText={filter === 'ALL' ? 'No transactions yet.' : 'Nothing here among the loaded transactions.'}
+      />
+      {history.hasNextPage && (
+        <Button block size="large" style={{ marginTop: 12 }} loading={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
+          Load more
+        </Button>
       )}
-    </Card>
+    </>
   )
 }

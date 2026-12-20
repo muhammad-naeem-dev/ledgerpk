@@ -21,6 +21,7 @@ export type Me = {
   walletId: string
   balance: number
   role: 'USER' | 'ADMIN'
+  frozen: boolean
 }
 
 export type HistoryItem = {

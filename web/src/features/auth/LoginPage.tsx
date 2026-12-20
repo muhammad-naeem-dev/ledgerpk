@@ -42,7 +42,7 @@ export function LoginPage() {
 
   return (
     <AuthCard title="Log in">
-      <Form<LoginForm> layout="vertical" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
+      <Form<LoginForm> layout="vertical" size="large" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
         <Form.Item label="Mobile number" name="phone" rules={phoneRules}>
           <Input placeholder="0300 1234567" inputMode="tel" autoComplete="tel" />
         </Form.Item>

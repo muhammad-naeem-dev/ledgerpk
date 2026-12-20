@@ -46,7 +46,7 @@ export function ForgotPasswordPage() {
   return (
     <AuthCard title="Forgot your password?">
       <Typography.Paragraph type="secondary">We will send a code to your mobile number.</Typography.Paragraph>
-      <Form<{ phone: string }> layout="vertical" requiredMark={false} onFinish={(values) => request.mutate(values)}>
+      <Form<{ phone: string }> layout="vertical" size="large" requiredMark={false} onFinish={(values) => request.mutate(values)}>
         <Form.Item label="Mobile number" name="phone" rules={phoneRules}>
           <Input placeholder="0300 1234567" inputMode="tel" autoComplete="tel" />
         </Form.Item>
@@ -74,7 +74,7 @@ function ResetStep({ sent, onDone, onBack }: { sent: OtpSent; onDone: () => void
       <Typography.Paragraph>
         If <Typography.Text strong>{sent.sentTo}</Typography.Text> has an account, we sent it a 6-digit code.
       </Typography.Paragraph>
-      <Form<ResetForm> layout="vertical" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
+      <Form<ResetForm> layout="vertical" size="large" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
         <CodeField />
         <Form.Item label="New password" name="password" rules={newPasswordRules} extra={passwordHint}>
           <Input.Password autoComplete="new-password" />

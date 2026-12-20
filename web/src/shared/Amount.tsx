@@ -6,7 +6,7 @@ export function Amount({ type, paisa }: { type: 'IN' | 'OUT'; paisa: number }) {
   const { token } = theme.useToken()
   return (
     <span className="amount" style={{ color: type === 'IN' ? token.colorSuccess : undefined }}>
-      {type === 'IN' ? '+' : '-'}
+      {type === 'IN' ? '+' : '\u2212'}
       {formatMoney(paisa)}
     </span>
   )

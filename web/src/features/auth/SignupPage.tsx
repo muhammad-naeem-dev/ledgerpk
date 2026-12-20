@@ -42,7 +42,7 @@ export function SignupPage() {
 
   return (
     <AuthCard title="Create your account">
-      <Form<SignupForm> layout="vertical" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
+      <Form<SignupForm> layout="vertical" size="large" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
         <Form.Item label="Full name" name="fullName" rules={[{ required: true, whitespace: true, message: 'Enter your name' }, { max: 100 }]}>
           <Input autoComplete="name" />
         </Form.Item>

@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
-import { Button, Card, Form, Input, Typography } from 'antd'
+import { Button, Form, Input, Typography } from 'antd'
 import { errorMessage } from '../../api/client'
 import { changePassword } from '../../api/ledgerpk'
+import { PageHeader } from '../../shared/PageHeader'
 import { confirmPasswordRules, newPasswordRules, passwordHint } from '../auth/passwordRules'
 
 type ChangeForm = { current: string; password: string; confirm: string }
@@ -15,8 +16,10 @@ export function SecurityPage() {
   })
 
   return (
-    <Card title="Change password" style={{ maxWidth: 480 }}>
-      <Form<ChangeForm> form={form} layout="vertical" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
+    <>
+      <PageHeader title="Change password" back="/account" />
+      <div className="card" style={{ padding: 20 }}>
+      <Form<ChangeForm> form={form} layout="vertical" size="large" requiredMark={false} onFinish={(values) => mutation.mutate(values)}>
         <Form.Item label="Current password" name="current" rules={[{ required: true, message: 'Enter your current password' }]}>
           <Input.Password autoComplete="current-password" />
         </Form.Item>
@@ -28,10 +31,11 @@ export function SecurityPage() {
         </Form.Item>
         {mutation.isError && <Typography.Paragraph type="danger">{errorMessage(mutation.error)}</Typography.Paragraph>}
         {mutation.isSuccess && <Typography.Paragraph type="success">Your password was changed.</Typography.Paragraph>}
-        <Button type="primary" htmlType="submit" loading={mutation.isPending}>
+        <Button type="primary" htmlType="submit" block loading={mutation.isPending}>
           Change password
         </Button>
       </Form>
-    </Card>
+      </div>
+    </>
   )
 }

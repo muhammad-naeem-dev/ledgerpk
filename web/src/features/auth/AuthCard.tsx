@@ -1,20 +1,19 @@
-import { Card, Flex, theme, Typography } from 'antd'
 import type { ReactNode } from 'react'
+import { LogoMark } from '../../shared/Logo'
 
-/** The centred card used by the login and signup pages. */
+/** Full screen on a phone, a card in the middle on a wider screen. Used by login, signup and password reset. */
 export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
-  const { token } = theme.useToken()
   return (
-    <Flex justify="center" align="center" style={{ minHeight: '100vh', padding: 24, background: token.colorBgLayout }}>
-      <Card style={{ width: '100%', maxWidth: 400 }}>
-        <Typography.Text strong style={{ color: token.colorPrimary }}>
+    <div className="auth">
+      <div className="auth-box">
+        <div className="auth-brand">
+          <LogoMark size={36} />
           LedgerPK
-        </Typography.Text>
-        <Typography.Title level={3} style={{ marginTop: 8 }}>
-          {title}
-        </Typography.Title>
+        </div>
+        <h1 className="auth-title">{title}</h1>
         {children}
-      </Card>
-    </Flex>
+      </div>
+      <p className="auth-foot muted small center">A portfolio project with mock money. No real payments.</p>
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 package com.ledgerpk.user;
 
 import com.ledgerpk.ledger.Ledger;
+import com.ledgerpk.ledger.WalletSummary;
 import com.ledgerpk.user.internal.User;
 import com.ledgerpk.user.internal.UserRepository;
 import org.springframework.data.domain.Page;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -30,9 +32,12 @@ public class UserService {
     public MeResponse profile(UUID userId) {
         User user = users.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("User not found: " + userId));
-        UUID walletId = ledger.walletOf(userId);
-        return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), walletId, ledger.balanceOf(walletId),
-                user.getRole().name());
+        WalletSummary wallet = ledger.walletsOf(List.of(userId)).get(userId);
+        if (wallet == null) {
+            throw new IllegalStateException("No wallet for user: " + userId);
+        }
+        return new MeResponse(user.getId(), user.getPhone(), user.getFullName(), wallet.walletId(), wallet.balance(),
+                user.getRole().name(), wallet.frozen());
     }
 
     /** Phone and name of one user. */
