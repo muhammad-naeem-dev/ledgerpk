@@ -2,6 +2,7 @@ package com.ledgerpk.ledger;
 
 import com.ledgerpk.ledger.internal.Account;
 import com.ledgerpk.ledger.internal.AccountRepository;
+import com.ledgerpk.ledger.internal.AccountStatus;
 import com.ledgerpk.ledger.internal.LedgerEntry;
 import com.ledgerpk.ledger.internal.LedgerTransaction;
 import jakarta.persistence.EntityManager;
@@ -53,18 +54,27 @@ public class Ledger {
                 .orElseThrow(() -> new IllegalArgumentException("No wallet for user: " + userId));
     }
 
+    /** Freezes an account: no money can go out or come in. Returns false if it was already frozen. */
+    @Transactional
+    public boolean freeze(UUID accountId) {
+        return lockExisting(accountId).changeStatus(AccountStatus.FROZEN);
+    }
+
+    /** Makes a frozen account usable again. Returns false if it was already active. */
+    @Transactional
+    public boolean unfreeze(UUID accountId) {
+        return lockExisting(accountId).changeStatus(AccountStatus.ACTIVE);
+    }
+
     @Transactional
     public PostingResult post(Posting posting) {
         // 1. Lock every account in the same order (sorted by id), so two postings never deadlock.
         Map<UUID, Account> locked = new HashMap<>();
         for (UUID id : new TreeSet<>(posting.lines().stream().map(Posting.Line::accountId).toList())) {
-            Optional<Account> account = accounts.findByIdForUpdate(id);   // waits while another posting holds the lock
+            Optional<Account> account = lock(id);
             if (account.isEmpty()) {
                 return new PostingResult.Rejected(PostingResult.Reason.ACCOUNT_NOT_FOUND);
             }
-            // If this transaction loaded the account earlier (e.g. walletOf), JPA hands back that old copy
-            // and ignores the fresh row. Now that we hold the lock, read the latest committed numbers.
-            entityManager.refresh(account.get());
             locked.put(id, account.get());
         }
 
@@ -89,6 +99,21 @@ public class Ledger {
             locked.get(line.accountId()).apply(line.direction(), line.amount());
         }
         return new PostingResult.Posted(transaction.getId());
+    }
+
+    /** SELECT ... FOR UPDATE, then a fresh read. Waits while another transaction holds the lock. */
+    private Optional<Account> lock(UUID accountId) {
+        Optional<Account> account = accounts.findByIdForUpdate(accountId);
+        // If this transaction loaded the account earlier (e.g. walletOf), JPA hands back that old copy
+        // and ignores the fresh row. Now that we hold the lock, read the latest committed numbers.
+        if (account.isPresent()) {
+            entityManager.refresh(account.get());
+        }
+        return account;
+    }
+
+    private Account lockExisting(UUID accountId) {
+        return lock(accountId).orElseThrow(() -> new IllegalArgumentException("Account not found: " + accountId));
     }
 
     private static long sum(Posting posting, UUID accountId, Direction direction) {

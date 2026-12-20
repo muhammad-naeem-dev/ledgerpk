@@ -78,6 +78,16 @@ public class Account {
         return status == AccountStatus.FROZEN;
     }
 
+
+    /** Returns true if the status actually changed. */
+    public boolean changeStatus(AccountStatus newStatus) {
+        if (status == newStatus) {
+            return false;
+        }
+        status = newStatus;
+        return true;
+    }
+
     public UUID getId() {
         return id;
     }
