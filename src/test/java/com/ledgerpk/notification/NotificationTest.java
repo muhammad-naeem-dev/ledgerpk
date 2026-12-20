@@ -76,14 +76,18 @@ class NotificationTest {
 
         TransferResponse transfer = send(login(ali), sara, 20_000);
 
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            int completed = jdbc.sql("""
+        // One outbox row per listener: the notification listener and the Kafka externalizer.
+        String like = "%" + transfer.transferId() + "%";
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
+            int total = jdbc.sql("SELECT count(*) FROM event_publication WHERE serialized_event LIKE ?")
+                    .param(like).query(Integer.class).single();
+            int unfinished = jdbc.sql("""
                             SELECT count(*) FROM event_publication
-                            WHERE serialized_event LIKE ? AND completion_date IS NOT NULL
+                            WHERE serialized_event LIKE ? AND completion_date IS NULL
                             """)
-                    .param("%" + transfer.transferId() + "%")
-                    .query(Integer.class).single();
-            assertThat(completed).isEqualTo(1);
+                    .param(like).query(Integer.class).single();
+            assertThat(total).isEqualTo(2);
+            assertThat(unfinished).isZero();
         });
     }
 

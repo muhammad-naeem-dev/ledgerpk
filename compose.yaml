@@ -10,5 +10,11 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
 
+  # Single-node Kafka (KRaft, no ZooKeeper). Its default settings listen on localhost:9092.
+  kafka:
+    image: apache/kafka:4.1.2
+    ports:
+      - "9092:9092"
+
 volumes:
   pgdata:

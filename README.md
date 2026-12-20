@@ -3,7 +3,7 @@
 ![CI](https://github.com/muhammad-naeem-dev/ledgerpk/actions/workflows/ci.yml/badge.svg)
 
 A digital wallet backend built on a double-entry ledger, in the style of Pakistani mobile wallets.
-Users sign up with a phone number, receive top-ups, send money to each other and see a passbook.
+Users sign up with a phone number, receive top-ups, send money to each other, see a passbook and get notified when money arrives.
 **Mock money only. This is a learning and portfolio project, not a real payment system.**
 
 ## What it does
@@ -15,6 +15,7 @@ Users sign up with a phone number, receive top-ups, send money to each other and
 - Admins can top up, freeze and unfreeze wallets. Each admin action is stored for audit.
 - A reconciliation job runs every night and checks that every balance equals the sum of its entries.
 - The passbook uses cursor pagination.
+- After a transfer commits, a `TransferCompleted` event goes through a transactional outbox: it becomes an in-app notification and is published to the Kafka topic `ledgerpk.transfers`, keyed by sender.
 
 ## Architecture
 
@@ -28,10 +29,12 @@ flowchart LR
         user["user: signup, login, profile, passbook"]
         transfer["transfer: idempotent transfers"]
         admin["admin: top-up, freeze, reconciliation"]
+        notification["notification: in-app messages"]
         security["security: JWT"]
         ledger["ledger: double-entry postings"]
     end
     db[("PostgreSQL 18")]
+    kafka[["Kafka topic ledgerpk.transfers"]]
     client --> user
     client --> transfer
     client --> admin
@@ -39,6 +42,8 @@ flowchart LR
     transfer --> ledger
     admin --> ledger
     user --> security
+    transfer -. "TransferCompleted (outbox)" .-> notification
+    transfer -. "TransferCompleted (outbox)" .-> kafka
     ledger --> db
 ```
 
@@ -59,6 +64,8 @@ A user wallet is credit-normal, so its balance is credits minus debits and may n
 - **Pessimistic locking.** A posting locks its accounts with `SELECT ... FOR UPDATE`, sorted by id. A test sends ten Rs 100 transfers at once from a Rs 500 wallet; exactly five succeed.
 - **Idempotency.** The key, a hash of the request and the result are stored together. A retry gets the stored result. The same key with a different request gets `409`. The key is claimed before money moves, so two copies of one request cannot both succeed.
 - **Rejections are data.** A transfer refused for `INSUFFICIENT_FUNDS` or `ACCOUNT_FROZEN` is stored as `REJECTED`, and a retry gets the same answer. Errors follow RFC 9457 problem details with a stable `code` field.
+- **Transactional outbox.** The `TransferCompleted` event is written to the `event_publication` table in the same database transaction as the transfer, using Spring Modulith's event publication registry. Listeners run after the commit. If one fails, or Kafka is down, the event stays in the table and a scheduled job submits it again; the transfer itself is never blocked.
+- **Idempotent consumers.** Delivery is at least once, so a notification is unique per `(user_id, source_id)` and a re-delivered event cannot notify twice.
 
 ### A bug the tests caught
 
@@ -70,7 +77,8 @@ The fix refreshes each account after locking it. Reconciliation would have repor
 ## Tech stack
 
 Java 25, Spring Boot 4.2, Spring Security (OAuth2 resource server, HS256 JWT), Spring Data JPA / Hibernate 7,
-Spring Modulith, PostgreSQL 18, Flyway, springdoc-openapi, JUnit 5, AssertJ, Testcontainers, GitHub Actions.
+Spring Modulith (modules, event publication registry, Kafka externalization), PostgreSQL 18, Flyway, Apache Kafka 4.1,
+springdoc-openapi, JUnit 5, AssertJ, Awaitility, Testcontainers, GitHub Actions.
 
 ## API
 
@@ -80,6 +88,7 @@ Spring Modulith, PostgreSQL 18, Flyway, springdoc-openapi, JUnit 5, AssertJ, Tes
 | POST | `/api/v1/auth/login` | anyone | Get an access token |
 | GET | `/api/v1/me` | user | Profile and balance |
 | GET | `/api/v1/me/transactions` | user | Passbook, newest first (`limit`, `cursor`) |
+| GET | `/api/v1/me/notifications` | user | The 20 newest notifications |
 | POST | `/api/v1/transfers` | user | Send money (`Idempotency-Key`: UUID) |
 | POST | `/api/v1/admin/topups` | admin | Add mock money (`Idempotency-Key`) |
 | POST | `/api/v1/admin/wallets/freeze` and `/unfreeze` | admin | Change wallet status, with a reason |
@@ -92,7 +101,7 @@ Interactive docs: `http://localhost:8080/swagger-ui.html`
 You need Java 25 and Docker.
 
 ```bash
-docker compose up -d          # PostgreSQL on port 5432
+docker compose up -d          # PostgreSQL on 5432 and Kafka on 9092
 ./mvnw spring-boot:run        # on Windows: .\mvnw.cmd spring-boot:run
 ```
 
@@ -102,7 +111,14 @@ Flyway creates the schema on first start. To make an admin, sign up normally and
 UPDATE users SET role = 'ADMIN' WHERE phone = '+923000000001';
 ```
 
-Run all tests (Testcontainers starts its own PostgreSQL):
+To watch transfer events the way another service would:
+
+```bash
+docker exec -it ledgerpk-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 --topic ledgerpk.transfers --from-beginning --property print.key=true
+```
+
+Run all tests (Testcontainers starts its own PostgreSQL and Kafka):
 
 ```bash
 ./mvnw verify
@@ -112,6 +128,6 @@ The JWT secret in `application.properties` is for development only. Set `JWT_SEC
 
 ## Roadmap
 
-- Outbox events and Kafka for notifications
 - React + TypeScript frontend
 - A read-only assistant that answers questions about a user's own transactions
+- Deployment
