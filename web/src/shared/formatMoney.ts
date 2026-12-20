@@ -13,6 +13,6 @@ export function formatMoney(paisa: number): string {
 const dateTime = new Intl.DateTimeFormat('en-PK', { dateStyle: 'medium', timeStyle: 'short' })
 
 /** The API sends UTC timestamps; this shows them in the browser's own time zone. */
-export function formatDateTime(iso: string): string {
-  return dateTime.format(new Date(iso))
+export function formatDateTime(value: string | number): string {
+  return dateTime.format(new Date(value))
 }

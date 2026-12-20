@@ -34,3 +34,17 @@ export type HistoryPage = {
   items: HistoryItem[]
   nextCursor: number | null
 }
+
+
+export type Recipient = {
+  phone: string
+  fullName: string
+}
+
+export type TransferResponse = {
+  transferId: string
+  status: 'POSTED' | 'REJECTED'
+  amount: number
+  transactionId: string | null
+  failureCode: string | null
+}

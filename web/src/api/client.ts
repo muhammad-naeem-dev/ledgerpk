@@ -51,6 +51,11 @@ async function toApiError(response: Response): Promise<ApiError> {
 const friendlyMessages: Record<string, string> = {
   INVALID_CREDENTIALS: 'Phone number or password is wrong.',
   PHONE_ALREADY_REGISTERED: 'This phone number already has an account. Log in instead.',
+  USER_NOT_FOUND: 'No LedgerPK account uses this number.',
+  CANNOT_SEND_TO_SELF: 'You cannot send money to yourself.',
+  INSUFFICIENT_FUNDS: 'Your balance is too low for this amount.',
+  ACCOUNT_FROZEN: 'This wallet is frozen, so money cannot move. Please contact support.',
+  IDEMPOTENCY_KEY_REUSED: 'This payment was already sent with different details. Start again.',
 }
 
 /** Text to show the user for any error thrown by api(). */

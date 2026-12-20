@@ -81,4 +81,13 @@ public class UserService {
                 .map(User::getFullName)
                 .orElseThrow(() -> new IllegalStateException("User not found: " + userId));
     }
+
+
+    /** Name and phone of a registered user, shown to a sender before they confirm a payment. */
+    @Transactional(readOnly = true)
+    public RecipientResponse recipientByPhone(String phone) {
+        return users.findByPhone(phone)
+                .map(user -> new RecipientResponse(user.getPhone(), user.getFullName()))
+                .orElseThrow(UserNotFoundException::new);
+    }
 }

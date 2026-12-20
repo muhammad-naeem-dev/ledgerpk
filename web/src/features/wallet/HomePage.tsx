@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Card, Empty, Flex, Skeleton, Statistic, Table, Typography } from 'antd'
+import { Button, Card, Empty, Flex, Skeleton, Statistic, Table, Typography } from 'antd'
 import type { TableProps } from 'antd'
+import { useNavigate } from 'react-router'
 import { errorMessage } from '../../api/client'
 import { getHistory, getMe } from '../../api/ledgerpk'
 import type { HistoryItem } from '../../api/types'
@@ -35,6 +36,7 @@ const columns: TableProps<HistoryItem>['columns'] = [
 ]
 
 export function HomePage() {
+  const navigate = useNavigate()
   const me = useQuery({ queryKey: ['me'], queryFn: getMe })
   const recent = useQuery({ queryKey: ['history', 'recent'], queryFn: () => getHistory(undefined, 5) })
 
@@ -44,7 +46,12 @@ export function HomePage() {
         {me.isPending && <Skeleton active title={false} paragraph={{ rows: 2 }} />}
         {me.isError && <Typography.Text type="danger">{errorMessage(me.error)}</Typography.Text>}
         {me.isSuccess && (
-          <Statistic className="amount" title="Available balance" value={formatMoney(me.data.balance)} />
+          <Flex justify="space-between" align="center" wrap gap={16}>
+            <Statistic className="amount" title="Available balance" value={formatMoney(me.data.balance)} />
+            <Button type="primary" size="large" onClick={() => navigate('/send')}>
+              Send money
+            </Button>
+          </Flex>
         )}
       </Card>
 

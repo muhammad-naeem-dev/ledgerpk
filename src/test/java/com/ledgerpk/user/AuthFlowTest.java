@@ -84,6 +84,26 @@ class AuthFlowTest {
                 .isInstanceOf(HttpClientErrorException.Unauthorized.class);
     }
 
+    @Test
+    void loggedInUserCanLookUpARecipientByPhone() {
+        String saraPhone = randomPhone();
+        post("/api/v1/auth/signup", new SignupRequest(saraPhone, "Sara Ahmed", "secret-password"), SignupResponse.class);
+        String aliPhone = randomPhone();
+        post("/api/v1/auth/signup", new SignupRequest(aliPhone, "Ali Khan", "secret-password"), SignupResponse.class);
+        String token = post("/api/v1/auth/login", new LoginRequest(aliPhone, "secret-password"), LoginResponse.class).accessToken();
+
+        // {phone} is a URI variable, so "+" is sent as %2B and not read as a space.
+        RecipientResponse sara = http.get().uri("/api/v1/recipients?phone={phone}", saraPhone)
+                .header("Authorization", "Bearer " + token)
+                .retrieve().body(RecipientResponse.class);
+        assertThat(sara.fullName()).isEqualTo("Sara Ahmed");
+
+        assertThatThrownBy(() -> http.get().uri("/api/v1/recipients?phone={phone}", randomPhone())
+                .header("Authorization", "Bearer " + token)
+                .retrieve().toBodilessEntity())
+                .isInstanceOf(HttpClientErrorException.NotFound.class);
+    }
+
     private <T> T post(String path, Object body, Class<T> type) {
         return http.post().uri(path)
                 .contentType(MediaType.APPLICATION_JSON)
